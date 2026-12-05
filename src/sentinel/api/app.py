@@ -5,9 +5,9 @@ from typing import Annotated
 from fastapi import Depends, FastAPI
 
 from sentinel.api.schemas import AskRequest, AskResponse, CitationModel
-from sentinel.config import generator_from_config, get_settings, retriever_from_config
+from sentinel.config import generator_from_config, retriever_from_config
 from sentinel.generate.base import Generator
-from sentinel.generate.prompt import build_prompt, citations_for
+from sentinel.generate.chain import rag_chain
 from sentinel.retrieval.base import Retriever
 
 
@@ -35,14 +35,10 @@ def ask(
     retriever: Annotated[Retriever, Depends(get_retriever)],
     generator: Annotated[Generator, Depends(get_generator)],
 ) -> AskResponse:
-    passages = retriever.retrieve(request.question, request.k)
-    prompt, kept = build_prompt(request.question, passages, generator)
-    answer = generator.generate(prompt, get_settings().generator_max_new_tokens)
-    citations = citations_for(answer, kept)
-
+    result = rag_chain(retriever, generator).invoke({"question": request.question, "k": request.k})
     return AskResponse(
-        answer=answer,
-        citations=[CitationModel(**dataclasses.asdict(c)) for c in citations],
+        answer=result.text,
+        citations=[CitationModel(**dataclasses.asdict(c)) for c in result.citations],
         retriever=retriever.name,
         generator=generator.name,
     )

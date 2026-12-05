@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -56,9 +56,12 @@ class Settings(BaseSettings):
     generator_context: int = 4096
     generator_max_new_tokens: int = 512
     generator_temperature: float = 0.0
+
     generator_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     generator_api_model: str = "gemini-3.8-flash"
     generator_api_key: str = ""
+    generator_api_temperature: float | None = None
+    generator_api_reasoning_effort: str = "low"
 
     @field_validator("sec_user_agent")
     @classmethod
@@ -152,17 +155,26 @@ def generator_from_config(settings: Settings | None = None) -> Generator:
                 "SENTINEL_GENERATOR=api needs SENTINEL_GENERATOR_API_KEY "
                 "(free from Google AI Studio)"
             )
-        return ChatAPIGenerator(
-            base_url=s.generator_api_base_url,
-            api_key=s.generator_api_key,
-            model=s.generator_api_model,
-            context_limit=s.generator_context,
-            temperature=s.generator_temperature,
+        return cast(
+            "Generator",
+            ChatAPIGenerator(
+                base_url=s.generator_api_base_url,
+                api_key=s.generator_api_key,
+                model=s.generator_api_model,
+                context_limit=s.generator_context,
+                max_new_tokens=s.generator_max_new_tokens,
+                temperature=s.generator_api_temperature,
+                reasoning_effort=s.generator_api_reasoning_effort or None,
+            ),
         )
     from sentinel.generate.local import HFGenerator
 
-    return HFGenerator(
-        model_name=s.generator_model,
-        context_limit=s.generator_context,
-        temperature=s.generator_temperature,
+    return cast(
+        "Generator",
+        HFGenerator(
+            model_name=s.generator_model,
+            context_limit=s.generator_context,
+            max_new_tokens=s.generator_max_new_tokens,
+            temperature=s.generator_temperature,
+        ),
     )

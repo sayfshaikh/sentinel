@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import cast
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.prompt_values import PromptValue
+from langchain_core.runnables import Runnable, RunnableLambda
+from pydantic import BaseModel
 
 from sentinel.api.app import app, get_generator, get_retriever
+from sentinel.generate.base import CitedAnswer
 from sentinel.retrieval.base import Passage
 
 
@@ -27,8 +32,9 @@ class FakeGenerator:
     def count_tokens(self, text: str) -> int:
         return len(text.split())
 
-    def generate(self, prompt: str, max_new_tokens: int) -> str:
-        return "Apple had 166,000 employees [1]."
+    def structured[T: BaseModel](self, schema: type[T]) -> Runnable[PromptValue, T]:
+        answer = CitedAnswer(answer="Apple had 166,000 employees [1].", sources=[1])
+        return cast("Runnable[PromptValue, T]", RunnableLambda(lambda prompt: answer))
 
 
 @pytest.fixture

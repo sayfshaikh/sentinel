@@ -243,6 +243,19 @@ SENTINEL_GENERATOR_API_KEY=<your key>
 
 Interactive API docs: <http://localhost:8000/docs>.
 
+## Choosing a generator
+
+The answer model is one setting. Every backend returns the same validated answer object
+(answer text plus the passage it cites), so nothing else changes.
+
+| Backend | Set in `.env` | Notes |
+|---|---|---|
+| Local Hugging Face (default) | `SENTINEL_GENERATOR=local` | Qwen2.5-1.5B-Instruct, ~3GB download, runs on cuda / Apple GPU / CPU |
+| Google Gemini  (free tier) | `SENTINEL_GENERATOR=api`, `SENTINEL_GENERATOR_API_KEY=<key>` | Key from [Google AI Studio](https://aistudio.google.com/apikey); `gemini-3.8-flash` by default |
+
+Structured output uses JSON-schema mode where the provider supports it, and every reply is 
+validated against the schema either way
+
 ## Evaluation
 
 The golden set's answers span 22 companies' 10-Ks, so evaluation needs the full corpus
@@ -277,8 +290,7 @@ uv run pytest -q && uv run ruff check . && uv run mypy
 | Decision | Why |
 |---|---|
 | Every component is a `Protocol` (`Chunker`, `Embedder`, `Retriever`, `Generator`) built by a factory in `config.py` | Swapping a chunker, model or generator is one setting, and the evaluation harness scores any `Retriever` the same why |
-| Hybrid retriever is a Composite, reranker is a Decorator | Each is itself a `Retriever`, so stages stack;
-a graph retriever joins the list later with no change to fusion |
+| Hybrid retriever is a Composite, reranker is a Decorator | Each is itself a `Retriever`, so stages stack; a graph retriever joins the list later with no change to fusion |
 | RRF written by hand, client-side | Rank-only fusion needs no score normalisation, and it can fuse retrievers Qdrant can't see |
 | BM25 with server-side IDF (Qdrant `Modifier.IDF`) | IDF stays correct as documents are added, with no re-encoding |
 | Golden answers are exact quotes, scored by character-span overlap | Results don't depend on chunk boundaries, so different chunkers are scored fairly |
