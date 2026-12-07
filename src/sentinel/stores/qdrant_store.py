@@ -106,7 +106,9 @@ class QdrantStore:
         vectors: Sequence[Sequence[float]],
         sparse: Sequence[SparseVec] | None = None,
     ) -> None:
-        sparse_vectors = sparse if sparse is not None else [None] * len(chunks)
+        sparse_vectors: Sequence[SparseVec | None] = (
+            sparse if sparse is not None else [None] * len(chunks)
+        )
         self.upsert_points(
             [
                 Point(

@@ -19,5 +19,6 @@ class CitationModel(BaseModel):
 class AskResponse(BaseModel):
     answer: str
     citations: list[CitationModel]
+    route: str
     retriever: str
     generator: str

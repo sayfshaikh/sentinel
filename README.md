@@ -256,6 +256,60 @@ The answer model is one setting. Every backend returns the same validated answer
 Structured output uses JSON-schema mode where the provider supports it, and every reply is 
 validated against the schema either way
 
+## Agent
+
+`/ask` runs a LangGraph state machine. A router asks the configured model which tool fits the
+question (the filing text, the company graph, or price data) and dispatches to it; every path
+ends in cited, retrieval-augmented generation. The graph and SQL tools are stubs for now and
+fall through to vector retrieval, and the response's `route` field shows what the router chose.
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: linear
+    htmlLabels: true
+---
+flowchart TD
+    START([Start]) --> ROUTER{"Router<br/>Determine query intent"}
+
+    subgraph RETRIEVAL["Retrieval & Tool Layer"]
+        direction TB
+
+        GRAPH["Graph Tool<br/>Knowledge graph lookup"]
+        SQL["SQL Tool<br/>Structured data query"]
+        RETRIEVE["Retrieve<br/>Vector search & context preparation"]
+    end
+
+    ROUTER -->|Graph| GRAPH
+    ROUTER -->|SQL| SQL
+    ROUTER -->|Vector| RETRIEVE
+
+    GRAPH --> RETRIEVE
+    SQL --> RETRIEVE
+
+    RETRIEVE --> GENERATE["Generate<br/>Compose grounded response"]
+    GENERATE --> END([End])
+
+    %% Node styling
+    classDef terminal fill:#166534,stroke:#14532d,color:#ffffff,stroke-width:2px
+    classDef decision fill:#fff7ed,stroke:#ea580c,color:#9a3412,stroke-width:2px
+    classDef tool fill:#eff6ff,stroke:#2563eb,color:#1e3a8a,stroke-width:1.5px
+    classDef retrieval fill:#ecfeff,stroke:#0891b2,color:#164e63,stroke-width:2px
+    classDef generation fill:#f5f3ff,stroke:#7c3aed,color:#4c1d95,stroke-width:2px
+
+    class START,END terminal
+    class ROUTER decision
+    class GRAPH,SQL tool
+    class RETRIEVE retrieval
+    class GENERATE generation
+
+    %% Edge styling
+    linkStyle default stroke:#64748b,stroke-width:1.5px
+
+```
+
+
 ## Evaluation
 
 The golden set's answers span 22 companies' 10-Ks, so evaluation needs the full corpus

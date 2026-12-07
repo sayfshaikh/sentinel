@@ -9,6 +9,7 @@ from langchain_core.prompt_values import PromptValue
 from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import BaseModel
 
+from sentinel.agent.workflow import RouteDecision
 from sentinel.api.app import app, get_generator, get_retriever
 from sentinel.generate.base import CitedAnswer
 from sentinel.retrieval.base import Passage
@@ -33,8 +34,14 @@ class FakeGenerator:
         return len(text.split())
 
     def structured[T: BaseModel](self, schema: type[T]) -> Runnable[PromptValue, T]:
-        answer = CitedAnswer(answer="Apple had 166,000 employees [1].", sources=[1])
-        return cast("Runnable[PromptValue, T]", RunnableLambda(lambda prompt: answer))
+        def reply(_: PromptValue) -> T:
+            if schema is RouteDecision:
+                return cast("T", RouteDecision(route="vector"))
+            return cast(
+                "T", CitedAnswer(answer="Apple had 166,000 employees [1].", sources=[1])
+            )
+
+        return RunnableLambda(reply)
 
 
 @pytest.fixture
