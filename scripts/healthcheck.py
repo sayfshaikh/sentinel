@@ -4,6 +4,7 @@ import psycopg
 from qdrant_client import QdrantClient
 
 from sentinel.config import get_settings
+from sentinel.graph.client import GraphStore
 
 
 def check_qdrant(url: str) -> str:
@@ -24,12 +25,27 @@ def check_postgres(dsn: str) -> str:
     return str(row[0]).split(",")[0]
 
 
+def check_neo4j(uri: str) -> str:
+    settings = get_settings()
+    store = GraphStore.connect(
+        uri,
+        settings.neo4j_user,
+        settings.neo4j_password.get_secret_value(),
+        settings.neo4j_database,
+    )
+    try:
+        return f"{uri} connected"
+    finally:
+        store.close()
+
+
 def main() -> int:
     settings = get_settings()
 
     probes: tuple[tuple[str, Callable[[str], str], str], ...] = (
         ("qdrant", check_qdrant, settings.qdrant_url),
         ("postgres", check_postgres, settings.postgres_dsn),
+        ("neo4j", check_neo4j, settings.neo4j_uri),
     )
 
     failed = 0

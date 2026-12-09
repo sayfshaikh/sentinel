@@ -5,13 +5,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, cast
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 if TYPE_CHECKING:
     from sentinel.chunking.base import Chunker
     from sentinel.embedding.base import Embedder
     from sentinel.generate.base import Generator
+    from sentinel.graph.client import GraphStore
     from sentinel.retrieval.base import Retriever
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -33,6 +34,12 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection: str = "filings"
     postgres_dsn: str = "postgresql://sentinel:sentinel@localhost:5432/sentinel"
+
+    # Neo4j
+    neo4j_uri: str = "bolt://localhost:7687"
+    neo4j_user: str = "neo4j"
+    neo4j_password: SecretStr = SecretStr("sentinelgraph")
+    neo4j_database: str = "neo4j"
 
     # Chunking
     chunker: Literal["fixed", "recursive", "semantic"] = "recursive"
@@ -177,4 +184,16 @@ def generator_from_config(settings: Settings | None = None) -> Generator:
             max_new_tokens=s.generator_max_new_tokens,
             temperature=s.generator_temperature,
         ),
+    )
+
+
+def graph_store_from_config(settings: Settings | None = None) -> GraphStore:
+    from sentinel.graph.client import GraphStore
+
+    s = settings or get_settings()
+    return GraphStore.connect(
+        s.neo4j_uri,
+        s.neo4j_user,
+        s.neo4j_password.get_secret_value(),
+        database=s.neo4j_database,
     )

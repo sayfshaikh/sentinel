@@ -222,3 +222,6 @@ data/
 
 # results
 src/sentinel/eval/results/
+
+# notes
+notes/
